@@ -29,17 +29,17 @@ export default function TeaScene({ compact = false }) {
     mount.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.fog = new THREE.FogExp2(0x050607, 0.045)
+    scene.fog = new THREE.FogExp2(0x050607, 0.022)
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
-    camera.position.set(0, 1.15, compact ? 9.5 : 10.5)
+    camera.position.set(0, 1.0, compact ? 9.5 : 9.2)
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55))
-    const key = new THREE.PointLight(0xffb020, 90, 30); key.position.set(-4, 5, 6); scene.add(key)
-    const rim = new THREE.PointLight(0xff5a1f, 55, 28); rim.position.set(5, 2, 4); scene.add(rim)
-    const cool = new THREE.PointLight(0x7dd3fc, 22, 24); cool.position.set(0, -3, 6); scene.add(cool)
+    scene.add(new THREE.AmbientLight(0xffffff, 1.15))
+    const key = new THREE.PointLight(0xffb020, 170, 34); key.position.set(-4, 5, 6); scene.add(key)
+    const rim = new THREE.PointLight(0xff5a1f, 120, 32); rim.position.set(5, 2, 4); scene.add(rim)
+    const cool = new THREE.PointLight(0x7dd3fc, 60, 28); cool.position.set(0, -3, 6); scene.add(cool)
 
     const world = new THREE.Group(); scene.add(world)
-    const cupGroup = new THREE.Group(); cupGroup.position.set(compact ? 0 : 2.55, compact ? 0.1 : -0.25, 0); world.add(cupGroup)
+    const cupGroup = new THREE.Group(); cupGroup.position.set(0, -0.25, 0); cupGroup.scale.setScalar(1.18); world.add(cupGroup)
 
     // Cup body: lathe profile gives a real curved ceramic silhouette.
     const profile = []
@@ -124,13 +124,17 @@ export default function TeaScene({ compact = false }) {
       orb.position.set(x,y,z); orb.userData={baseY:y,phase:i*1.6}; world.add(orb); orbs.push(orb)
     })
 
-    let mx=0,my=0,tx=0,ty=0,scrollP=0,visible=true,raf=0
+    let mx=0,my=0,tx=0,ty=0,scrollP=0,visible=true,raf=0,dragging=false,dragX=0,dragY=0,dragRotY=0,dragRotX=0,velY=0
     const onPointer=e=>{tx=(e.clientX/window.innerWidth-0.5)*2;ty=(e.clientY/window.innerHeight-0.5)*2}
-    const onScroll=()=>{const r=mount.getBoundingClientRect();scrollP=THREE.MathUtils.clamp(-r.top/Math.max(1,r.height),0,1)}
+    const onScroll=()=>{scrollP=THREE.MathUtils.clamp(window.scrollY/Math.max(1,window.innerHeight*1.15),0,1)}
     const resize=()=>{const w=mount.clientWidth||1,h=mount.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
     const io=new IntersectionObserver(([e])=>{visible=e.isIntersecting},{threshold:0.02}); io.observe(mount)
     resize(); onScroll()
     window.addEventListener('pointermove',onPointer,{passive:true})
+    const onDown=e=>{dragging=true;dragX=e.clientX;dragY=e.clientY}
+    const onDrag=e=>{if(!dragging)return;velY=(e.clientX-dragX)*0.008;dragRotY+=velY;dragRotX=THREE.MathUtils.clamp(dragRotX+(e.clientY-dragY)*0.004,-0.55,0.55);dragX=e.clientX;dragY=e.clientY}
+    const onUp=()=>{dragging=false}
+    mount.addEventListener('pointerdown',onDown);window.addEventListener('pointermove',onDrag,{passive:true});window.addEventListener('pointerup',onUp)
     window.addEventListener('scroll',onScroll,{passive:true})
     window.addEventListener('resize',resize)
 
@@ -139,10 +143,10 @@ export default function TeaScene({ compact = false }) {
       const t=clock.getElapsedTime()
       mx+=(tx-mx)*0.045; my+=(ty-my)*0.045
       if(!reduced){
-        cupGroup.rotation.y=Math.sin(t*0.42)*0.34+mx*0.28
-        cupGroup.rotation.x=my*0.1+scrollP*0.35
-        cupGroup.position.y=(compact?0.1:-0.25)+Math.sin(t*1.15)*0.13+scrollP*1.15
-        cupGroup.position.x=(compact?0:2.55)-scrollP*1.1
+        if(!dragging){dragRotY+=velY;velY*=0.94} cupGroup.rotation.y=Math.sin(t*0.42)*0.22+mx*0.22+dragRotY+scrollP*Math.PI*1.65
+        cupGroup.rotation.x=my*0.08+dragRotX+Math.sin(scrollP*Math.PI)*0.28
+        cupGroup.position.y=-0.25+Math.sin(t*1.15)*0.13+Math.sin(scrollP*Math.PI)*0.55
+        cupGroup.position.x=Math.sin(scrollP*Math.PI*2)*0.55
         rings.forEach((r,i)=>{r.rotation.z=t*(0.16+i*0.07)*(i%2?-1:1);r.rotation.x=Math.PI/2.25+Math.sin(t*0.5+i)*0.16})
         cards.forEach((c,i)=>{c.position.y=c.userData.baseY+Math.sin(t*0.9+c.userData.phase)*0.17;c.rotation.y+=Math.sin(t*0.7+i)*0.0016;c.rotation.x=Math.cos(t*0.6+i)*0.055})
         steam.forEach((s,i)=>{s.rotation.z=Math.sin(t*1.25+s.userData.phase)*0.13;s.material.opacity=0.13+Math.sin(t*1.7+i)*0.07;s.scale.y=1+Math.sin(t*0.9+i)*0.08})
@@ -152,8 +156,8 @@ export default function TeaScene({ compact = false }) {
       }
       camera.position.x=mx*0.85
       camera.position.y=1.15-my*0.55+scrollP*0.7
-      camera.position.z=(compact?9.5:10.5)-scrollP*1.6
-      camera.lookAt(compact?0:0.55,0.15,0)
+      camera.position.z=(compact?9.5:9.2)-Math.sin(scrollP*Math.PI)*1.7
+      camera.lookAt(0,0.15,0)
       renderer.render(scene,camera)
     }
     const loop=()=>{raf=requestAnimationFrame(loop);if(visible&&!document.hidden)render()}
@@ -161,7 +165,7 @@ export default function TeaScene({ compact = false }) {
 
     return ()=>{
       cancelAnimationFrame(raf); io.disconnect()
-      window.removeEventListener('pointermove',onPointer);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',resize)
+      window.removeEventListener('pointermove',onPointer);mount.removeEventListener('pointerdown',onDown);window.removeEventListener('pointermove',onDrag);window.removeEventListener('pointerup',onUp);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',resize)
       scene.traverse(o=>{o.geometry?.dispose?.();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{m?.map?.dispose?.();m?.dispose?.()})})
       renderer.dispose(); mount.removeChild(renderer.domElement)
     }
