@@ -1,0 +1,11 @@
+services:
+  backend:
+    build: ./backend
+    ports: ["8000:8000"]
+    environment: [CORS_ORIGINS=*]
+    volumes: [tea-data:/app]
+  web:
+    build: {context: ./web, args: {VITE_API_URL: http://127.0.0.1:8000}}
+    ports: ["5173:80"]
+    depends_on: [backend]
+volumes: {tea-data: {}}
